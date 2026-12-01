@@ -1,4 +1,4 @@
-import path from 'path'
+import path from 'node:path'
 import { getConfig } from '@nera-static/plugin-utils'
 
 /**
@@ -20,7 +20,7 @@ function parseDate(meta) {
         if (germanMatch) {
             const [, day, month, year] = germanMatch
             return Date.parse(
-                `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+                `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`,
             )
         }
         return Date.parse(raw)
@@ -85,7 +85,7 @@ function getPageData(pagesData, pagePath, config, sortBy, sortOrder) {
         .filter(
             ({ meta }) =>
                 isInPath(meta.href, pagePath) &&
-                !config.exclude_pages?.includes(meta.href)
+                !config.exclude_pages?.includes(meta.href),
         )
         .map(({ meta }) => ({
             ...meta,
@@ -124,7 +124,7 @@ function getPageList(pagesData, config) {
                 dirPath,
                 config,
                 sortBy,
-                sortOrder
+                sortOrder,
             )
         })
 
@@ -140,7 +140,7 @@ function getPageList(pagesData, config) {
 /**
  * Entry point for Nera plugin
  */
-export function getAppData({ app, pagesData }) {
+export function getAppData({ app = {}, pagesData = [] } = {}) {
     const config = getConfig(getHostConfigPath())
 
     if (!config || (!config.page_path && !config.page_paths)) {

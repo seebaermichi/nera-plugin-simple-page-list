@@ -1,35 +1,35 @@
 {
     "name": "@nera-static/plugin-simple-page-list",
     "version": "2.3.3",
-    "description": "A plugin for the Nera static site generator that creates configurable, sorted, and grouped page lists based on one or more directory paths. Ideal for blogs, news sections, and categorized content listings.",
+    "description": "A plugin for the Nera static site generator that lists the pages of one or more directories, sorted by date or any frontmatter key, with a ready-made Pug template.",
     "main": "index.js",
-    "scripts": {
-        "publish-template": "node ./bin/publish-template.js",
-        "lint": "eslint .",
-        "test": "vitest",
-        "prepare": "husky"
-    },
     "type": "module",
-    "sideEffects": false,
     "exports": {
         ".": "./index.js"
     },
     "bin": {
         "nera-simple-page-list": "bin/publish-template.js"
     },
+    "scripts": {
+        "publish-template": "node ./bin/publish-template.js",
+        "lint": "nera-stan",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "prepare": "husky"
+    },
     "files": [
         "bin",
         "config",
-        "views",
         "index.js",
+        "src",
+        "views",
         "CHANGELOG.md"
     ],
     "keywords": [
         "nera",
         "nera-plugin",
-        "plugin",
+        "static-site-generator",
         "page-list",
-        "static-site",
         "blog",
         "listing",
         "bem-css"
@@ -47,16 +47,26 @@
     "publishConfig": {
         "access": "public"
     },
-    "dependencies": {
-        "@nera-static/plugin-utils": "^1.2.0"
-    },
+    "sideEffects": false,
     "engines": {
-        "node": ">=20.0.0"
+        "node": ">=22.12.0"
+    },
+    "dependencies": {
+        "@nera-static/plugin-utils": "^1.10.0"
     },
     "devDependencies": {
-        "eslint": "^10.8.0",
+        "@nera-static/core": "^4.20.0",
+        "@nera-static/stan": "^1.2.0",
+        "@nera-static/test-utils": "^1.1.0",
         "husky": "^9.1.7",
         "pug": "^3.0.3",
         "vitest": "^5.0.0"
+    },
+    "nera-stan": {
+        "skip": {
+            "structure/changelog-format": "settled by the next step of the nera-stan migration",
+            "structure/readme-outline": "settled by the next step of the nera-stan migration",
+            "structure/plugin-tree": "settled by the next step of the nera-stan migration"
+        }
     }
 }

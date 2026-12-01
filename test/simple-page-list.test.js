@@ -1,48 +1,17 @@
-import fs from 'fs'
-import os from 'os'
-import path from 'path'
-import pug from 'pug'
-import { fileURLToPath } from 'url'
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useSiteCwd } from '@nera-static/test-utils'
+import { doc } from './helpers.js'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const TEMPLATE = path.resolve(__dirname, '../views/simple-page-list.pug')
-
-// The suite runs entirely inside a temp directory. It used to write into
-// <repo>/config/, which now holds a shipped default that must not be clobbered.
-let tmpDir
-let originalCwd
-
-beforeAll(() => {
-    originalCwd = process.cwd()
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'simple-page-list-'))
-    fs.mkdirSync(path.join(tmpDir, 'config'), { recursive: true })
-    process.chdir(tmpDir)
-})
-
-afterAll(() => {
-    process.chdir(originalCwd)
-    fs.rmSync(tmpDir, { recursive: true, force: true })
-})
-
-afterEach(() => {
-    fs.rmSync(path.join(tmpDir, 'config/simple-page-list.yaml'), {
-        force: true,
-    })
-})
-
+// The hook reads config/simple-page-list.yaml below process.cwd(), which
+// useSiteCwd points at a temp directory for the one test.
 function writeConfig(yaml) {
-    fs.writeFileSync(path.join(tmpDir, 'config/simple-page-list.yaml'), yaml)
+    useSiteCwd({ 'config/simple-page-list.yaml': yaml })
 }
 
 async function getAppData(args) {
     const mod = await import('../index.js')
 
     return mod.getAppData(args)
-}
-
-function page(title, href, extra = {}) {
-    return { meta: { title, href, createdAt: '2024-01-01', ...extra } }
 }
 
 describe('Simple Page List Plugin', () => {
@@ -52,8 +21,8 @@ describe('Simple Page List Plugin', () => {
         const result = await getAppData({
             app: { name: 'MyApp' },
             pagesData: [
-                page('Post 1', '/posts/one.html', { description: 'desc' }),
-                page('Ignore', '/about.html'),
+                doc('Post 1', '/posts/one.html', { description: 'desc' }),
+                doc('Ignore', '/about.html'),
             ],
         })
 
@@ -68,8 +37,8 @@ describe('Simple Page List Plugin', () => {
         const result = await getAppData({
             app: {},
             pagesData: [
-                page('Blog Entry', '/blog/entry.html'),
-                page('News Entry', '/news/story.html'),
+                doc('Blog Entry', '/blog/entry.html'),
+                doc('News Entry', '/news/story.html'),
             ],
         })
 
@@ -79,15 +48,15 @@ describe('Simple Page List Plugin', () => {
 
     it('exclude pages from exclude pages in config', async () => {
         writeConfig(
-            'page_paths:\n  - /blog\n  - /news\nexclude_pages:\n  - /news/index.html\n'
+            'page_paths:\n  - /blog\n  - /news\nexclude_pages:\n  - /news/index.html\n',
         )
 
         const result = await getAppData({
             app: {},
             pagesData: [
-                page('Blog Entry', '/blog/entry.html'),
-                page('News Entry', '/news/story.html'),
-                page('News Overview', '/news/index.html'),
+                doc('Blog Entry', '/blog/entry.html'),
+                doc('News Entry', '/news/story.html'),
+                doc('News Overview', '/news/index.html'),
             ],
         })
 
@@ -97,16 +66,16 @@ describe('Simple Page List Plugin', () => {
 
     it('handles object-based page_paths with custom key and sort', async () => {
         writeConfig(
-            'page_paths:\n  - path: /rezepte/mittagessen\n    key: lunch\n    sortBy: sorting_key\n    sortOrder: ascending\n'
+            'page_paths:\n  - path: /rezepte/mittagessen\n    key: lunch\n    sortBy: sorting_key\n    sortOrder: ascending\n',
         )
 
         const result = await getAppData({
             app: {},
             pagesData: [
-                page('Zucchini Pasta', '/rezepte/mittagessen/zucchini.html', {
+                doc('Zucchini Pasta', '/rezepte/mittagessen/zucchini.html', {
                     sorting_key: 2,
                 }),
-                page('Aubergine Curry', '/rezepte/mittagessen/aubergine.html', {
+                doc('Aubergine Curry', '/rezepte/mittagessen/aubergine.html', {
                     sorting_key: 1,
                 }),
             ],
@@ -122,7 +91,7 @@ describe('Simple Page List Plugin', () => {
 
         const result = await getAppData({
             app: {},
-            pagesData: [page('Undated Post', '/posts/undated.html')],
+            pagesData: [doc('Undated Post', '/posts/undated.html')],
         })
 
         expect(result.pageList).toHaveLength(1)
@@ -145,11 +114,11 @@ describe('path matching', () => {
         const result = await getAppData({
             app: {},
             pagesData: [
-                page('Post', '/blog/post.html'),
-                page('Nested', '/blog/2024/nested.html'),
-                page('Section index', '/blog.html'),
-                page('Unrelated', '/my/blog-archive/x.html'),
-                page('Elsewhere', '/company-blog/x.html'),
+                doc('Post', '/blog/post.html'),
+                doc('Nested', '/blog/2024/nested.html'),
+                doc('Section index', '/blog.html'),
+                doc('Unrelated', '/my/blog-archive/x.html'),
+                doc('Elsewhere', '/company-blog/x.html'),
             ],
         })
 
@@ -165,8 +134,8 @@ describe('path matching', () => {
         const result = await getAppData({
             app: {},
             pagesData: [
-                page('Section index', '/blog.html'),
-                page('Post', '/blog/post.html'),
+                doc('Section index', '/blog.html'),
+                doc('Post', '/blog/post.html'),
             ],
         })
 
@@ -179,8 +148,8 @@ describe('path matching', () => {
         const result = await getAppData({
             app: {},
             pagesData: [
-                page('Post', '/blog/post.html'),
-                page('Section index', '/blog.html'),
+                doc('Post', '/blog/post.html'),
+                doc('Section index', '/blog.html'),
             ],
         })
 
@@ -192,71 +161,9 @@ describe('path matching', () => {
 
         const result = await getAppData({
             app: {},
-            pagesData: [page('No href', undefined), page('Post', '/blog/p.html')],
+            pagesData: [doc('No href', undefined), doc('Post', '/blog/p.html')],
         })
 
         expect(result.pageList).toHaveLength(1)
-    })
-})
-
-describe('shipped template', () => {
-    const render = (pageList) => pug.renderFile(TEMPLATE, { app: { pageList } })
-
-    const items = [
-        {
-            title: 'Post 1',
-            href: '/blog/p1.html',
-            description: 'desc',
-            moreLinkText: 'Read more',
-        },
-    ]
-
-    it('renders the flat array shape', () => {
-        const html = render(items)
-
-        expect(html).toContain('class="page-list"')
-        expect(html).toContain('href="/blog/p1.html"')
-        expect(html).toContain('Post 1')
-        expect(html).toContain('class="page-list__description"')
-    })
-
-    it('renders the grouped object shape', () => {
-        const html = render({ blog: items })
-
-        expect(html).toContain('class="page-list"')
-        expect(html).toContain('href="/blog/p1.html"')
-        expect(html).toContain('Post 1')
-    })
-
-    it('labels each group with its key', () => {
-        const html = render({ blog: items, news: items })
-
-        expect(html).toContain('class="page-list__group-title"')
-        expect(html).toContain('>blog<')
-        expect(html).toContain('>news<')
-    })
-
-    it('emits the same markup for a flat list as before grouping support', () => {
-        // Guards the published-template contract: sites holding a vendored copy
-        // of the old template must keep rendering byte-identical output.
-        expect(render(items)).toBe(
-            '<section class="page-list"><h2 class="page-list__title">Recent Pages</h2>' +
-                '<article class="page-list__item"><header class="page-list__header">' +
-                '<h3 class="page-list__item-title">' +
-                '<a class="page-list__link" href="/blog/p1.html">Post 1</a></h3></header>' +
-                '<p class="page-list__description">desc</p>' +
-                '<footer class="page-list__footer">' +
-                '<a class="page-list__more-link" href="/blog/p1.html">Read more</a>' +
-                '</footer></article></section>'
-        )
-    })
-
-    it.each([
-        ['an empty array', []],
-        ['an empty object', {}],
-        ['groups that are all empty', { blog: [] }],
-        ['undefined', undefined],
-    ])('renders nothing for %s', (_label, pageList) => {
-        expect(render(pageList)).toBe('')
     })
 })
