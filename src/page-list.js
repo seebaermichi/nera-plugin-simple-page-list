@@ -6,7 +6,7 @@
 //
 // Runs on Node 20 too: no API newer than that in here.
 import { byDate, pageDate, toDate } from '@nera-static/plugin-utils/dates'
-import { byHref } from '@nera-static/plugin-utils/sort'
+import { byString } from '@nera-static/plugin-utils/sort'
 import { isPlainObject } from '@nera-static/plugin-utils/values'
 
 // A path with one leading slash, no doubled and no trailing one; `/` is ''.
@@ -55,7 +55,9 @@ function compareField(a, b) {
  * The comparator of one list. With `sortBy: date` the entries compare by
  * their date, those without one last in both directions; with any other
  * key by the value they hold under it. Entries that are still equal are
- * ordered by href, in both directions.
+ * ordered by their own `href`, in both directions. An entry is a page's
+ * flattened `meta`, so `byHref` would be wrong here: it reads a frontmatter
+ * key `meta` before the entry's `href`.
  *
  * @param {{ sortBy: string, sortOrder: 'ascending' | 'descending' }} order
  * @returns {(a: object, b: object) => number} for `Array.prototype.sort`
@@ -67,7 +69,7 @@ export function byListOrder({ sortBy, sortOrder }) {
         ? byDate((entry) => new Date(entry.date), { descending })
         : (a, b) => direction * compareField(a[sortBy], b[sortBy])
 
-    return (a, b) => primary(a, b) || byHref(a, b)
+    return (a, b) => primary(a, b) || byString(a.href, b.href)
 }
 
 /**

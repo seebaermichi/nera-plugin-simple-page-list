@@ -131,6 +131,18 @@ describe('byListOrder', () => {
         expect(sorted(entries, { sortBy: 'date', sortOrder: 'ascending' })).toEqual(['/a.html', '/b.html', '/c.html'])
     })
 
+    it('orders equal entries by their own href, not by a frontmatter key meta', () => {
+        const entries = [
+            { ...at('/posts/a.html', '2024-01-01T00:00:00Z'), meta: { href: '/zzz' } },
+            at('/posts/b.html', '2024-01-01T00:00:00Z'),
+        ]
+
+        for (const order of [entries, entries.toReversed()]) {
+            expect(sorted(order, { sortBy: 'date', sortOrder: 'descending' })).toEqual(['/posts/a.html', '/posts/b.html'])
+            expect(sorted(order, { sortBy: 'title', sortOrder: 'ascending' })).toEqual(['/posts/a.html', '/posts/b.html'])
+        }
+    })
+
     it('orders by another key: numbers by size, text by character code, a missing value first when ascending', () => {
         const weights = [{ href: '/ten.html', weight: 10 }, { href: '/two.html', weight: 2 }, { href: '/none.html' }]
         const titles = [{ href: '/1.html', title: 'beta' }, { href: '/2.html', title: 'Zeta' }, { href: '/3.html', title: 'alpha' }]
@@ -237,6 +249,12 @@ describe('pageList', () => {
         const { result, warnings } = list(pages)
         expect(result[2].date).toBeNaN()
         expect(warnings).toEqual([`/posts/undated.html: ignoring date "15.01.2025", ${DATE_WARNING}`])
+    })
+
+    it('orders the pages of one day by href when a page has a frontmatter key meta', () => {
+        const pages = [post('a', { date: '2025-01-15', meta: { href: '/zzz' } }), post('b', { date: '2025-01-15' })]
+
+        expect(names(pages)).toEqual(['a', 'b'])
     })
 
     it('warns once per page and build, however many lists the page is in, and never for a page in no list', () => {
