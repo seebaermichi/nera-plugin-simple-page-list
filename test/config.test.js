@@ -259,13 +259,17 @@ describe('page_paths', () => {
     // As 2.3.3: an entry's own sortOrder that is not `ascending` orders
     // descending, whatever the top-level sortOrder says.
     it('warns about an entry sortOrder that is no direction and orders that list descending', () => {
-        expect(paths([{ path: '/a', sortOrder: 'asc' }, { path: '/b', sortOrder: 5 }], { sortOrder: 'ascending' })).toEqual([
+        const entries = [{ path: '/a', sortOrder: 'asc' }, { path: '/b', sortOrder: 5 }, { path: '/c', sortOrder: '' }]
+
+        expect(paths(entries, { sortOrder: 'ascending' })).toEqual([
             entry('/a', 'a', { sortOrder: 'descending' }),
             entry('/b', 'b', { sortOrder: 'descending' }),
+            entry('/c', 'c', { sortOrder: 'descending' }),
         ])
         expect(warnings()).toEqual([
             `${PREFIX}invalid page_paths[0].sortOrder "asc", using "descending"`,
             `${PREFIX}invalid page_paths[1].sortOrder 5, using "descending"`,
+            `${PREFIX}invalid page_paths[2].sortOrder "", using "descending"`,
         ])
     })
 

@@ -5,6 +5,107 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-02
+
+A major release because of how dates are read: 2.x documented the German form `15.01.2025` and "any JS-valid date string" for a page's `date`; both are no dates any more (see Changed and the migration notes below). For a site whose listed pages have dates written as `2026-10-01` or as a full timestamp with `Z` or an offset (or dates Nera parsed from unquoted YAML), whose config is one the 2.x README describes, and whose lists hold no two pages with the same date (or the same value under another `sortBy` key), no action is needed on upgrade: `app.pageList` holds the same pages in the same order with the same `date` values as in 2.3.3. On every site the markup the template renders is the same, and a template published before keeps working unchanged. The plugin still runs on Node.js 20 (see Changed). These cases need a look, each described below:
+
+-   a `date` in another form (`15.01.2025`, `January 15, 2025`, `2025/01/15`, a number), or a time without an offset on a build machine that does not run in UTC (under Changed),
+-   pages with a `datePublished` or `published` and no `date` (under Changed),
+-   pages with a `published` that is no date, such as the flag `published: true` (under Changed),
+-   pages of one list with the same date, or the same value under another `sortBy` key (under Changed),
+-   `exclude_pages` or `page_paths` written as a single value instead of a list, an entry of `page_paths` for `/` without a `key`, and a `more_link_text`, `sortBy` or `key` that is no text (under Changed),
+-   a build whose config folder is not `config/` (under Added).
+
+### Added
+
+-   `config/simple-page-list.yaml` is read from the config folder as Nera passes it to the plugin (`app.folders.config`), `config/` by default. The plugin used to read `config/` only. In a build whose config folder is another one, a `simple-page-list.yaml` left in `config/` is no longer found: the plugin then adds no `app.pageList`, without a warning, as for a site that has no such file. Move the file into the config folder the build uses.
+-   A page's date is read from `date`, `datePublished` or `published`, the first of them that holds a date, before `createdAt`. These are the keys the feed, sitemap and structured-data plugins read. See Changed for what that moves.
+-   Config checks. Each of these prints a warning that names `config/simple-page-list.yaml`, and the build goes on: an unknown key, at the top level or in an entry of `page_paths` (`sort_by:`, also a name every JavaScript object inherits such as `constructor:`); a file whose top level is no mapping; a value of the wrong kind (see Changed for what each one does now); two entries of `page_paths` with the same key (the later entry's list is used, as before); a `sortOrder` that is neither `ascending` nor `descending`, such as `asc` or `Ascending` (it counts as `descending`, as before). 2.3.3 printed nothing for any of them. To leave a key unset without a warning, remove it or leave its value empty (`sortBy:`).
+-   A date the plugin cannot read prints a warning that names the page, the key and the value, once per page and build, for every page that is in a list:
+
+    ```text
+    ⚠️ plugin-simple-page-list: /posts/pasta.html: ignoring date "15.01.2025", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z
+    ```
+
+### Changed
+
+-   **BREAKING**: **Only one date form is read.** A date is `YYYY-MM-DD`, optionally with a time (`2026-10-01 09:30`, `2026-10-01T09:30:00+02:00`), or a date Nera has already parsed from unquoted YAML: the form every Nera plugin reads. 2.x also read the German form (`15.01.2025`, `1.10.2026`) and whatever JavaScript's `Date.parse` takes: `January 15, 2025`, `2025/01/15`, `2025-1-5`, a number of milliseconds, a day that does not exist (`"2025-02-30"` became March 2), an offset without a colon (`2026-10-01T09:30:00+0200`), a lowercase `t` or `z`, and a bare year or year and month (`"2025"`, `"2025-10"`). Such a `date` is now skipped with the warning above. The page then gets the date of its `datePublished` or `published`, else of `createdAt`; Nera copies an unreadable `date` into `createdAt` when the frontmatter sets no `createdAt` of its own, so normally the page ends up without a date: its entry has `date: NaN`, and in a list sorted by date it comes after all dated pages. Before, it stood at the place its date gave it. See the migration notes.
+-   **BREAKING**: **A time without an offset is UTC.** A `date` that reaches the plugin as text without an offset, such as `date: 2026-10-01 09:30`, was read in the local time of the build machine, so two machines gave the same page two different `date` values and could order the same pages differently. It is now 09:30 UTC everywhere. On a machine that runs in UTC nothing moves; elsewhere the `date` of such an entry shifts by the machine's offset, and the page can change places with a page whose date names an offset, is a plain day or comes from the file's creation time. A date with spaces around it in quotes (`" 2026-10-01 "`) was read as local midnight and is now the UTC day.
+-   **BREAKING**: **`datePublished` and `published` come before `createdAt`.** 2.x read `date`, else `createdAt`, which Nera fills from `createdAt` in the frontmatter, else from `date`, else from the file's creation time. A page with a `date` keeps its date. A page with `datePublished` or `published` and no `date` got `createdAt` (the file's creation time unless the frontmatter sets it) and now gets that key's date: its `date` value changes, and with it its place in a list sorted by date.
+-   **BREAKING**: **`exclude_pages` and `page_paths` must be lists.** `exclude_pages: /posts/index.html` (one value, no list) used to leave that page out; it now warns and leaves out nothing, so the page appears in its list until the value is written as a list. `page_paths: /posts` (no list) gave an empty flat list, or the list of `page_path` when that was set too; it now warns and counts as absent, so without a `page_path` there is no `app.pageList`.
+-   **BREAKING**: **An entry of `page_paths` for `/` needs a `key`.** `- /` (or `- path: /` without `key`) gave `app.pageList.undefined`; the entry is now left out with a warning. With a `key` it lists every page, as before.
+-   **BREAKING**: **Values that are no text are not used.** A `more_link_text` that is a number (`more_link_text: 5`) was rendered as it stood and now warns and gives `Read more`; quote it (`"5"`) to keep it. A `sortBy` that is no text, at the top level or in an entry, was used as the frontmatter key as it stood and now warns: the top-level one falls back to `date`, an entry's to the top-level `sortBy`. A `key` of an entry that is neither text nor a number (`true`, a list, an empty text) was turned into a name (`app.pageList.true`) and now warns, and the list is named after the path. A number as `key` (`key: 2024`) names the list as before. A `page_path` that is no text gave an empty list and now warns and counts as absent. An entry of `exclude_pages` that is no text is left out with a warning (it never matched a page).
+-   **A `published` that is no date warns.** `published` is one of the keys read as a date. A site that uses it as a flag (`published: true`, `published: false`) gets one warning on every build for each listed page with such a flag and neither a `date` nor a `datePublished`: `ignoring published true, expected a date like …`. The page's `date` and its place do not change: it is listed with `createdAt`, as in 2.3.3. The warning goes away when the page has a `date` or when the flag gets another name; the plugin has no switch for it. The README's Warnings section says the same.
+-   **Pages without a date come last** in a list sorted by date, in both directions. 2.3.3 left such a page (with a `date` nothing could read) wherever the sort happened to put it, which depended on where it stood among the files.
+-   **Pages that are still equal are ordered by `href`**, in both directions: two posts with the same date, or with the same value under another `sortBy` key. 2.3.3 left them in the order in which Nera read the files. Where the files are read in alphabetical order, one thing still moves: a page whose file name is the name of a folder next to it, or that name continued with a hyphen, a dot or a space, now comes before the pages of that folder (`/posts/trip.html` and `/posts/trip-notes.html` before `/posts/trip/day-1.html`; 2.3.3 listed the folder's pages first). A name continued with a letter, a digit or an underscore (`trips.html`) keeps its place. This only concerns pages of one list that the date or the `sortBy` value does not tell apart.
+-   The `date` of an entry that comes from `createdAt` as Nera sets it from the file's creation time is exact to the millisecond; 2.3.3 cut it to the full second. A `createdAt` that is no date gives `NaN` without a warning, as before.
+-   An entry of `page_paths` whose own `sortOrder` is empty text, `0` or `false` counts as `descending` with a warning, like every other value that is no direction; 2.3.3 used the top-level `sortOrder` for these three.
+-   `page_path`, an entry's `path` and `key`, `sortBy` and the entries of `exclude_pages` are trimmed: a quoted value with spaces around it now means the value without them. `more_link_text` is kept as written.
+-   Warnings are new in this release (2.3.3 printed none); they go through the shared Nera logger and start with `⚠️ plugin-simple-page-list:`.
+-   `engines` declares Node.js 22.12.0 or later (was `>=20.0.0`), like every Nera package: `@nera-static/core`, which the plugin runs in, requires it since 4.17.0, and it is what the plugin is tested on (Node 22 and 24). The code itself still runs on Node 20 (run on 20.19.6 and 20.20.0; the publish command needs 20.11). `npm install` prints an `EBADENGINE` warning there, and refuses only with `engine-strict` set. Node 20 is past its end of life and no longer tested here, so a later release may stop running on it. `@nera-static/plugin-utils` is `^1.10.0` (was `^1.2.0`).
+-   The shipped `config/simple-page-list.yaml` has the comment header and comments of every Nera plugin's config file. Its keys and values are the same: `page_paths` with `/posts`, `more_link_text: Read more`, `sortBy: date`, `sortOrder: descending`, and `page_path` and `exclude_pages` commented out.
+-   The package entry exports only the hook `getAppData`, as before; the logic lives in `src/`, which the package now ships. The hook takes its argument as `{ app, pagesData }` with defaults like every Nera plugin: without a configured directory it returns the `app` it was given (an empty object when it was given none), and called with `null` it throws a `TypeError`, as before. Nera always passes the object.
+-   `npx nera-simple-page-list` publishes the same one file as before, with the same messages.
+-   README follows the outline every Nera plugin README uses: installation with `nera add simple-page-list`, a key table under Configuration, sections on which pages are listed, on the order and on dates, a Warnings section, no Author and Links sections.
+-   `package.json`: the generic keywords `plugin` and `static-site` are gone, `static-site-generator` is new; the description is reworded.
+-   This file: the entries of 1.0.0 to 2.2.0 use the Keep a Changelog groups only (their wording is kept; `Migration Guide` sections are named `Migration from v…`), and 1.0.0 carries the date of its commit.
+-   Internal: the tests use `@nera-static/test-utils` and build sites through `@nera-static/core`, the publish command is tested in a temporary Nera project instead of a folder inside the repo, and `npm run lint` runs `nera-stan`. `npm test` now runs the suite once; `npm run test:watch` watches.
+
+### Fixed
+
+-   The order of a list and the `date` of its entries no longer depend on the time zone of the machine that builds, nor on the order in which the files are read (see Changed).
+-   An empty entry of `page_paths` (a `-` without a value) and a mapping entry whose `path` is no text ended the build with a `TypeError`. They are left out with a warning.
+-   An entry of `page_paths` with the key `__proto__` gets a list of its own under that name, like every other key.
+-   A page object without `meta`, or whose `meta` is no plain object, is skipped instead of ending the build with a `TypeError`, and a `pagesData` that is no list gives empty lists. Nera gives every page it reads a `meta`; a page object built by another plugin may lack one.
+
+### Migration from v2.x
+
+1.  **Dates.** Write every `date` of a listed page as `YYYY-MM-DD`, with a time and an offset where the time matters:
+
+    ```yaml
+    # before
+    date: 15.01.2025
+    date: January 15, 2025
+    date: 2025-01-15 09:30          # read in the build machine's time zone
+
+    # after
+    date: 2025-01-15
+    date: 2025-01-15
+    date: 2025-01-15T09:30:00+01:00 # or 2025-01-15 09:30 for 09:30 UTC
+    ```
+
+    Build once and look for `ignoring date` in the output: each line names a page whose date is still in another form.
+
+2.  **Lists in the config.** Write `exclude_pages` and `page_paths` as lists, also for one entry:
+
+    ```yaml
+    # before
+    exclude_pages: /posts/index.html
+
+    # after
+    exclude_pages:
+        - /posts/index.html
+    ```
+
+3.  **A list of every page.** Give the entry for `/` a `key`, and read the list under it:
+
+    ```yaml
+    # before: app.pageList.undefined
+    page_paths:
+        - /
+
+    # after: app.pageList.all
+    page_paths:
+        - path: /
+          key: all
+    ```
+
+4.  **Templates that use `page.date`.** For a `date` in one of the forms above the value is the same number as before, so nothing changes. If a template of yours prints it for a page without a date (`NaN`), guard it: `if !isNaN(page.date)`.
+
+5.  **The published template** needs no update: its markup is unchanged, so there is nothing for `npx nera-simple-page-list --force` to bring.
+
+Every other warning the first build prints names the config key or the page it is about; the README's Warnings section lists them.
+
 ## [2.3.3] - 2026-10-08
 
 ### Fixed
@@ -88,7 +189,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     the project-shape validation landed
 -   `eslint.config.js` no longer imports the undeclared `@eslint/js`
 
-### Migration Guide
+### Migration from v2.1.x
 
 Backward-compatible with v2.1.x. Two things are worth checking:
 
@@ -116,7 +217,7 @@ Backward-compatible with v2.1.x. Two things are worth checking:
 
 -   Sorting by custom keys
 
-### Migration Guide
+### Migration from v2.1.1
 
 This update is fully backward-compatible with v2.1.1.
 
@@ -130,7 +231,7 @@ This update is fully backward-compatible with v2.1.1.
 
 -   A page list will now not include pages from `exclude_pages`
 
-### Migration Guide
+### Migration from v2.1.0
 
 This update is fully backward-compatible with v2.1.0.
 
@@ -159,7 +260,7 @@ This update is fully backward-compatible with v2.1.0.
 -   Clean fallback handling for legacy `page_path` configuration
 -   Adjusted default template logic to handle both flat and grouped data
 
-### Migration Guide
+### Migration from v2.0.0
 
 This update is fully backward-compatible with v2.0.0.
 
@@ -220,15 +321,6 @@ However, you can now:
     -   `.page-list__description` - Page description
     -   `.page-list__footer` - Item footer
     -   `.page-list__more-link` - Read more link
-
-### Fixed
-
--   Improved error handling for missing configuration
--   Better fallback for missing `more_link_text` configuration
--   Enhanced date parsing to support both `createdAt` and `date` meta properties
-
-### Technical Details
-
 -   Uses `getAppData()` function to provide global app-level page list data
 -   Page lists are available in `app.pageList` for global template access
 -   Full compatibility with Nera v4.1.0 plugin system
@@ -236,7 +328,13 @@ However, you can now:
 -   Automatic sorting by creation date (newest first)
 -   Directory-based page filtering via `page_path` configuration
 
-### Migration Guide
+### Fixed
+
+-   Improved error handling for missing configuration
+-   Better fallback for missing `more_link_text` configuration
+-   Enhanced date parsing to support both `createdAt` and `date` meta properties
+
+### Migration from v1.x
 
 **Breaking Changes from v1.x:**
 
@@ -264,6 +362,8 @@ However, you can now:
 
 3. **Configuration:** No changes required to `config/simple-page-list.yaml`
 
-## [1.0.0] - Previous Release
+## [1.0.0] - 2019-11-30
+
+### Added
 
 -   Initial release with basic page listing functionality
