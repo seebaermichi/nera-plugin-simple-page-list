@@ -25,6 +25,14 @@ function names(pages, config) {
     return orders[0]
 }
 
+/** Two lists of /posts for `pages`, plus the warnings: a page in both warns once. */
+function pageListOf(pages) {
+    const warnings = []
+    const config = normalizeConfig({ page_paths: ['/posts', { path: '/posts', key: 'again' }] })
+    const result = pageList(pages, config, { warn: (message) => warnings.push(message) })
+    return { result, warnings }
+}
+
 const DATE_WARNING = 'expected a date like 2026-10-01 or 2026-10-01T09:30:00Z'
 
 describe('isInPath', () => {
@@ -97,11 +105,63 @@ describe('listDate', () => {
         )
     })
 
-    it('does not warn about a createdAt that is no date', () => {
+    // 2.x read these through `Date.parse`; core hands a frontmatter
+    // `createdAt` over as it is written.
+    it.each([
+        ['January 15, 2025', '"January 15, 2025"'],
+        ['2025/01/15', '"2025/01/15"'],
+        ['15.01.2025', '"15.01.2025"'],
+        ['', '""'],
+        [1736899200000, '1736899200000'],
+        [new Date('nope'), 'an invalid date'],
+    ])('takes createdAt %s for no date and warns', (value, shown) => {
         const warnings = []
 
-        expect(listDate({ href: '/a.html', createdAt: 'soon' }, { warn: (message) => warnings.push(message) })).toBeNull()
-        expect(listDate({ href: '/a.html', createdAt: null })).toBeNull()
+        expect(listDate({ href: '/a.html', createdAt: value }, { warn: (message) => warnings.push(message) })).toBeNull()
+        expect(warnings).toEqual([`/a.html: ignoring createdAt ${shown}, ${DATE_WARNING}`])
+    })
+
+    it('warns about an unreadable date and an unreadable createdAt of its own, each once', () => {
+        const warnings = []
+        const meta = { href: '/a.html', date: 'soon', createdAt: 'later' }
+
+        expect(listDate(meta, { warn: (message) => warnings.push(message) })).toBeNull()
+        expect(warnings).toEqual([
+            `/a.html: ignoring date "soon", ${DATE_WARNING}`,
+            `/a.html: ignoring createdAt "later", ${DATE_WARNING}`,
+        ])
+    })
+
+    it('does not warn a second time about the date core copied into createdAt', () => {
+        const warnings = []
+        const meta = { href: '/a.html', date: 'soon', createdAt: 'soon' }
+
+        expect(listDate(meta, { warn: (message) => warnings.push(message) })).toBeNull()
+        expect(warnings).toEqual([`/a.html: ignoring date "soon", ${DATE_WARNING}`])
+    })
+
+    it('does not warn about a missing createdAt, nor about one a published date makes unnecessary', () => {
+        const warnings = []
+        const warn = (message) => warnings.push(message)
+
+        expect(listDate({ href: '/a.html' }, { warn })).toBeNull()
+        expect(listDate({ href: '/a.html', createdAt: null }, { warn })).toBeNull()
+        expect(listDate({ href: '/a.html', date: '2025-01-15', createdAt: 'soon' }, { warn }).toISOString())
+            .toBe('2025-01-15T00:00:00.000Z')
+        expect(warnings).toEqual([])
+    })
+
+    it('reads a createdAt time without an offset as UTC', () => {
+        expect(iso({ createdAt: '2025-01-15 09:30' })).toBe('2025-01-15T09:30:00.000Z')
+    })
+
+    // 2.x gave NaN for a quoted empty `date`; core fills `createdAt` from the file then.
+    it.each([[''], ['  '], [null]])('skips an empty date %j without a warning and goes on to createdAt', (value) => {
+        const warnings = []
+        const created = new Date('2024-05-05T10:00:00Z')
+
+        expect(listDate({ href: '/a.html', date: value, createdAt: created }, { warn: (message) => warnings.push(message) }))
+            .toEqual(created)
         expect(warnings).toEqual([])
     })
 })
@@ -249,6 +309,20 @@ describe('pageList', () => {
         const { result, warnings } = list(pages)
         expect(result[2].date).toBeNaN()
         expect(warnings).toEqual([`/posts/undated.html: ignoring date "15.01.2025", ${DATE_WARNING}`])
+    })
+
+    it('gives a page whose createdAt is no date NaN, lists it last, and warns once about its createdAt', () => {
+        const pages = [
+            post('undated', { createdAt: 'January 15, 2025' }),
+            post('new', { date: '2025-02-01' }),
+            post('old', { date: '2025-01-01' }),
+        ]
+
+        expect(names(pages)).toEqual(['new', 'old', 'undated'])
+
+        const { result, warnings } = pageListOf(pages)
+        expect(result.posts[2].date).toBeNaN()
+        expect(warnings).toEqual([`/posts/undated.html: ignoring createdAt "January 15, 2025", ${DATE_WARNING}`])
     })
 
     it('orders the pages of one day by href when a page has a frontmatter key meta', () => {

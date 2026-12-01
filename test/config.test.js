@@ -84,11 +84,11 @@ describe('normalizeConfig', () => {
     })
 
     it('warns about a page_path that is no text and lists nothing for it', () => {
-        for (const value of [5, true, '', ['/posts'], { path: '/posts' }]) {
+        for (const value of [5, true, '', '  ', ['/posts'], { path: '/posts' }]) {
             expect(normalize({ page_path: value }).page_path).toBeNull()
         }
         expect(warnings()).toEqual(
-            ['5', 'true', '""', '["/posts"]', '{"path":"/posts"}'].map(
+            ['5', 'true', '""', '"  "', '["/posts"]', '{"path":"/posts"}'].map(
                 (shown) => `${PREFIX}invalid page_path ${shown}, ignoring it`,
             ),
         )

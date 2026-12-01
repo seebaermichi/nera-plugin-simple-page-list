@@ -30,15 +30,29 @@ export function isInPath(href, dir) {
  * The date a page is listed with: its published date (`date`,
  * `datePublished`, `published`; see `pageDate`), else `createdAt`, which
  * core fills from the frontmatter or from the file's birth time. Read as
- * UTC when it names no offset. A `date`, `datePublished` or `published`
- * that is no date warns and is not used.
+ * UTC when it names no offset. A value that is no date warns and is not
+ * used, `createdAt` included.
  *
  * @param {object} meta the page's `meta`
  * @param {{ warn?: (message: string) => void }} [options] where warnings go
  * @returns {Date | null} `null` for a page without a usable date
  */
 export function listDate(meta, { warn = () => {} } = {}) {
-    return pageDate(meta, 'published', { warn }) ?? toDate(meta.createdAt)
+    const published = pageDate(meta, 'published', { warn })
+    if (published) return published
+
+    const { createdAt } = meta
+    const created = toDate(createdAt)
+    if (created) return created
+
+    // Without a `createdAt` in the frontmatter core copies `date` into it,
+    // and `pageDate` has named that value already: one warning per value.
+    const given = createdAt !== undefined && createdAt !== null
+    if (given && createdAt !== meta.date) {
+        const shown = createdAt instanceof Date ? 'an invalid date' : JSON.stringify(createdAt)
+        warn(`${meta.href}: ignoring createdAt ${shown}, expected a date like 2026-10-01 or 2026-10-01T09:30:00Z`)
+    }
+    return null
 }
 
 // Two values of a frontmatter key as `<` orders them: numbers by size, text

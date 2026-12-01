@@ -178,7 +178,7 @@ The order does not depend on the time zone of the machine that builds, and it is
 
 ## Dates
 
-A page's date is the first of these frontmatter keys that holds a date: `date`, `datePublished`, `published`. A page with none of them gets `createdAt`, which Nera sets itself: from `createdAt` in the frontmatter, else from the time the file was created. That time is the same for every file in a fresh checkout, such as a CI build, so give every listed page a `date`.
+A page's date is the first of these frontmatter keys that holds a date: `date`, `datePublished`, `published`. A page with none of them gets `createdAt`, which Nera sets itself: from `createdAt` in the frontmatter, else from the time the file was created. That time is the same for every file in a fresh checkout, such as a CI build, so give every listed page a `date`. A `createdAt` you write in the frontmatter follows the same rules as the other three keys: the forms below, UTC without an offset, a warning when it is no date.
 
 Write a date as `2026-10-01`, or with a time as `2026-10-01 09:30` or `2026-10-01T09:30:00+02:00`. A time without an offset is read as UTC. Any other form (`1.10.2026`, `October 1, 2026`, `2026/10/01`), a number and a day that does not exist (`2026-02-30` in quotes) are no date: the build prints a [warning](#️-warnings), and the page is listed with the next key that holds a date, or as a page without one. The same goes for an offset without a colon (`+0200`, write `+02:00`), a lowercase `t` or `z`, and a year alone.
 
@@ -313,9 +313,10 @@ Each problem prints one line and the build goes on:
 ⚠️ plugin-simple-page-list: config/simple-page-list.yaml: ignoring unknown key "sort_by"
 ⚠️ plugin-simple-page-list: config/simple-page-list.yaml: expected a mapping at the top level, using defaults
 ⚠️ plugin-simple-page-list: /posts/pasta.html: ignoring date "15.01.2025", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z
+⚠️ plugin-simple-page-list: /posts/soup.html: ignoring createdAt "January 15, 2025", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z
 ```
 
-`page_paths[0]` is the first entry of the list, `page_paths[1]` the second. `page_paths` and `exclude_pages` are lists: write a single entry as a list with one item. The last line names the page whose frontmatter holds the date. It appears once per page and build, and only for a page that is in a list. A `createdAt` that is no date prints nothing; the page counts as one without a date.
+`page_paths[0]` is the first entry of the list, `page_paths[1]` the second. `page_paths` and `exclude_pages` are lists: write a single entry as a list with one item. The last two lines name the page whose frontmatter holds the date, and the key. Each appears once per page and build, and only for a page that is in a list. The `createdAt` line appears for a page that has no other date and whose frontmatter sets a `createdAt` that is no date; the page then counts as one without a date. A `createdAt` that only repeats an unreadable `date` (Nera copies it when the frontmatter sets none) is not named a second time.
 
 **`published` as a flag.** The plugin reads `published` as a date, like the feed, sitemap and structured-data plugins. A listed page with `published: true` or `published: false` and neither a `date` nor a `datePublished` therefore warns on every build:
 

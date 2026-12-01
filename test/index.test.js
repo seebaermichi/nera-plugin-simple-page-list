@@ -127,6 +127,40 @@ describe('getAppData', () => {
         expect(warnings()).toEqual([])
     })
 
+    // 2.3.3 wrote `pageList: []` for a page_path of blanks only.
+    it('adds no pageList for a page_path that is blank text, with a warning', () => {
+        const app = { name: 'MyApp' }
+
+        expect(build('page_path: "  "\n', PAGES, app)).toBe(app)
+        expect(warnings()).toEqual([
+            '⚠️ plugin-simple-page-list: config/simple-page-list.yaml: invalid page_path "  ", ignoring it',
+        ])
+    })
+
+    // 2.3.3 gave such an entry NaN. Core fills createdAt from the file when
+    // the frontmatter has neither a createdAt nor a date that counts.
+    it('lists a page whose date is quoted empty text with its createdAt, without a warning', () => {
+        const created = new Date('2025-03-01T10:00:00Z')
+        const pages = [doc('Empty', '/posts/empty.html', { date: '', createdAt: created }), ...PAGES]
+        const { pageList } = build('page_path: /posts\n', pages)
+
+        expect(hrefs(pageList)).toEqual(['/posts/empty.html', '/posts/two.html', '/posts/one.html'])
+        expect(pageList[0].date).toBe(created.getTime())
+        expect(warnings()).toEqual([])
+    })
+
+    it('warns through the plugin logger about a createdAt it cannot read and lists the page last', () => {
+        const pages = [doc('Worded', '/posts/a-worded.html', { createdAt: 'January 15, 2025' }), ...PAGES]
+        const { pageList } = build('page_path: /posts\n', pages)
+
+        expect(hrefs(pageList)).toEqual(['/posts/two.html', '/posts/one.html', '/posts/a-worded.html'])
+        expect(pageList[2].date).toBeNaN()
+        expect(warnings()).toEqual([
+            '⚠️ plugin-simple-page-list: /posts/a-worded.html: ignoring createdAt "January 15, 2025", ' +
+                'expected a date like 2026-10-01 or 2026-10-01T09:30:00Z',
+        ])
+    })
+
     it('does not change the pages it was given', () => {
         const before = structuredClone(PAGES)
 
