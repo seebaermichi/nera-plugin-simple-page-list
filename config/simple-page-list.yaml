@@ -1,26 +1,31 @@
-# Configuration for @nera-static/plugin-simple-page-list
+# Default configuration for @nera-static/plugin-simple-page-list.
 #
-# This file is the shipped default and is NOT read at build time. Nera plugins
-# read their configuration from the *site's* config/ directory, so copy this
-# file to config/simple-page-list.yaml in your project and edit it there.
+# This file is documentation and a starting point. The plugin reads
+# config/simple-page-list.yaml from YOUR project root, not from this package:
+# copy this file there and edit it. Without the file, or without page_path
+# and page_paths, the plugin lists nothing.
 
-# Option 1 — single path (legacy). Produces a flat array in `app.pageList`.
+# Option 1: one directory. app.pageList is one list of its pages.
 #
 # page_path: /posts
 
-# Option 2 — multiple paths. Produces an object in `app.pageList` keyed by the
-# last path segment, or by an explicit `key`.
+# Option 2: several directories. app.pageList holds one list per entry,
+# named after the last folder of its path (app.pageList.posts) or after its
+# `key`. An entry is a path, or a mapping with `path` and optionally `key`,
+# `sortBy` and `sortOrder`. With both options set, this one counts.
 page_paths:
     - /posts
 
-# Label for the "read more" link.
+# Text of the "read more" link of every listed page.
 more_link_text: Read more
 
-# Field to sort by (`date`, `title`, or any frontmatter field) and direction
-# (`ascending` or `descending`). Both can be overridden per `page_paths` entry.
+# What orders a list: `date`, or any other frontmatter key, such as `title`.
 sortBy: date
+
+# `descending` (newest or highest first) or `ascending`.
 sortOrder: descending
 
-# Rendered pages to leave out of every list.
+# Pages to leave out of every list, by their href.
+#
 # exclude_pages:
 #     - /posts/index.html

@@ -36,3 +36,11 @@ export function doc(title, href, meta = {}) {
     }
     return entry
 }
+
+/**
+ * The hrefs of a list, in its order.
+ *
+ * @param {Array<{ href: string }>} list one list of `app.pageList`
+ * @returns {string[]}
+ */
+export const hrefs = (list) => list.map((entry) => entry.href)
