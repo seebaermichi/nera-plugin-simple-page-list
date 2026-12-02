@@ -169,10 +169,10 @@ A page can be in several lists: `/blog` and `/blog/2024` both hold `/blog/2024/p
 ## Order of a list
 
 1.  With `sortBy: date`, by the page's date (see [Dates](#dates)): newest first with `sortOrder: descending`, oldest first with `ascending`. Pages without a date the plugin can read come last in both directions.
-2.  With any other `sortBy`, by the value the pages give that frontmatter key: lowest first with `ascending`, highest first with `descending`. Numbers compare by size. Text compares character by character by its code: digits before capitals, capitals before lowercase letters (`Zeta` before `alpha`), and letters such as `ü` after `z`. A page without the key sorts like an empty value: before every text, and like `0` among numbers.
+2.  With any other `sortBy`, by the value the pages give that frontmatter key: lowest first with `ascending`, highest first with `descending`. Numbers, and whatever reads as a number (text such as `"10"`, `true` as 1 and `false` as 0, an empty text as 0), compare by size and come before all other text. Text compares character by character by its code: capitals before lowercase letters (`Zeta` before `alpha`), and letters such as `ü` after `z`. A page without the key, or with an empty value (`weight:`), comes last in both directions.
 3.  What is still equal is ordered by `href`, so by file name, in both directions.
 
-Use one kind of value under a key you sort by: all numbers, or all text. Mixed, they do not give one order.
+This is the order every Nera plugin that sorts by a frontmatter key uses (`byValue` of `@nera-static/plugin-utils`).
 
 The order does not depend on the time zone of the machine that builds, and it is the same for every order in which the files are read from disk.
 
@@ -184,7 +184,7 @@ Write a date as `2026-10-01`, or with a time as `2026-10-01 09:30` or `2026-10-0
 
 Every entry of a list carries that date as `date`, in milliseconds (see [Generated Output](#-generated-output)).
 
-`published` is read as a date. If your site uses it as a flag (`published: true`), see [Warnings](#️-warnings).
+`true` and `false` under `date`, `datePublished` or `published` are flags, not dates: they are skipped without a warning, and the page is listed with the next key that holds a date, or with `createdAt`. A site that uses `published: true` as a flag is therefore not affected. The one exception is `date: true`: Nera copies it into `createdAt`, so such a page with no other date warns `ignoring createdAt true` and counts as one without a date.
 
 ## 🛠️ Template Publishing
 
@@ -316,15 +316,7 @@ Each problem prints one line and the build goes on:
 ⚠️ plugin-simple-page-list: /posts/soup.html: ignoring createdAt "January 15, 2025", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z
 ```
 
-`page_paths[0]` is the first entry of the list, `page_paths[1]` the second. `page_paths` and `exclude_pages` are lists: write a single entry as a list with one item. The last two lines name the page whose frontmatter holds the date, and the key. Each appears once per page and build, and only for a page that is in a list. The `createdAt` line appears for a page that has no other date and whose frontmatter sets a `createdAt` that is no date; the page then counts as one without a date. A `createdAt` that only repeats an unreadable `date` (Nera copies it when the frontmatter sets none) is not named a second time.
-
-**`published` as a flag.** The plugin reads `published` as a date, like the feed, sitemap and structured-data plugins. A listed page with `published: true` or `published: false` and neither a `date` nor a `datePublished` therefore warns on every build:
-
-```text
-⚠️ plugin-simple-page-list: /posts/pasta.html: ignoring published true, expected a date like 2026-10-01 or 2026-10-01T09:30:00Z
-```
-
-Its place in the list is not affected: the page is listed with `createdAt`. The plugin has no switch for this warning. It does not appear for a page with a `date`, or when the flag has another name, such as `draft`.
+`page_paths[0]` is the first entry of the list, `page_paths[1]` the second. `page_paths` and `exclude_pages` are lists: write a single entry as a list with one item. The last two lines name the page whose frontmatter holds the date, and the key. Each appears once per page and build, and only for a page that is in a list. The `createdAt` line appears for a page that has no other date and whose frontmatter sets a `createdAt` that is no date; the page then counts as one without a date. A `createdAt` that only repeats an unreadable `date` (Nera copies it when the frontmatter sets none) is not named a second time; `date: true` is named as `createdAt`, since the flag itself is skipped silently. A `true` or `false` under `date`, `datePublished` or `published` prints nothing.
 
 A `config/simple-page-list.yaml` that is no valid YAML stops the build with the parser's message.
 
@@ -332,7 +324,7 @@ A `config/simple-page-list.yaml` that is no valid YAML stops the build with the 
 
 -   **Nera**: v4.1.0 or later (the engine is `@nera-static/core` since 4.9; before that it was the cloned generator). The plugin uses nothing above the 4.x line. The root-absolute `include /vendor/…` needs v4.3.0 or later; the `theme/` folder layout of the examples, what `nera new` scaffolds, needs v4.6.0 or later.
 -   **Node.js**: 22.12.0 or later is what the package declares (`engines`) and is tested on, the same floor as `@nera-static/core` since 4.17.0. The code still runs on Node 20 (20.19 and 20.20 were run; the publish command needs 20.11 or later), so a site on an older core and Node 20 keeps building; `npm install` prints an `EBADENGINE` warning there. Node 20 is past its end of life and not tested any more, so do not count on it for later releases.
--   **`@nera-static/plugin-utils`**: `^1.10.0`, which brings the shared config reader, logger, dates and sort order.
+-   **`@nera-static/plugin-utils`**: `^1.11.0`, which brings the shared config reader, logger, dates and the page-order rule (`orderDate`, `byValue`).
 -   **Plugin API**: `getAppData()` writes `app.pageList`.
 
 ## 🧪 Development
