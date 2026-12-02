@@ -31,10 +31,9 @@ export function isInPath(href, dir) {
  * their date, those without one last in both directions; with any other
  * key by the value they hold under it (`byValue`: numbers and numeric text
  * by size, then text, a missing value last in both directions). Entries
- * that are still equal are
- * ordered by their own `href`, in both directions. An entry is a page's
- * flattened `meta`, so `byHref` would be wrong here: it reads a frontmatter
- * key `meta` before the entry's `href`.
+ * that are still equal are ordered by their own `href`, in both directions.
+ * An entry is a page's flattened `meta`, so `byHref` would be wrong here:
+ * it reads a frontmatter key `meta` before the entry's `href`.
  *
  * @param {{ sortBy: string, sortOrder: 'ascending' | 'descending' }} order
  * @returns {(a: object, b: object) => number} for `Array.prototype.sort`
@@ -55,9 +54,9 @@ export function byListOrder({ sortBy, sortOrder }) {
  *
  * Each list holds the pages below its path that `exclude_pages` does not
  * name, each as a copy of its `meta` with `date` (milliseconds since 1970,
- * `NaN` without a usable date; see `orderDate`) and `moreLinkText`. A page's date is read
- * once per build, so a page warns once however many lists it is in, and a
- * page in no list never warns.
+ * `NaN` without a usable date; see `orderDate`) and `moreLinkText`. A
+ * page's date is read once per build, so a page warns once however many
+ * lists it is in, and a page in no list never warns.
  *
  * @param {Array<{ meta: object }>} pagesData every page of the build
  * @param {ReturnType<typeof import('./config.js').normalizeConfig>} config
