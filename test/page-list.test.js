@@ -242,6 +242,15 @@ describe('pageList', () => {
         expect(warnings).toEqual([`/posts/flag.html: ignoring createdAt true, ${DATE_WARNING}`])
     })
 
+    // Core copies a blank `date` into `createdAt` too (blank text is truthy).
+    it('warns about a date of blanks once, as createdAt, and lists the page without a date', () => {
+        const { result, warnings } = list([post('blank', { date: '  ', createdAt: '  ' }), post('dated', { date: '2025-01-01' })])
+
+        expect(hrefs(result)).toEqual(['/posts/dated.html', '/posts/blank.html'])
+        expect(result[1].date).toBeNaN()
+        expect(warnings).toEqual([`/posts/blank.html: ignoring createdAt "  ", ${DATE_WARNING}`])
+    })
+
     it('gives a page without a usable date NaN, lists it last, and warns once about its date', () => {
         const pages = [
             post('undated', { date: '15.01.2025', createdAt: '15.01.2025' }),
