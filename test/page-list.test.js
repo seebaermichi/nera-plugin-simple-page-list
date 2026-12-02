@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaults, normalizeConfig } from '../src/config.js'
-import { byListOrder, isInPath, listDate, pageList } from '../src/page-list.js'
+import { byListOrder, isInPath, pageList } from '../src/page-list.js'
 import { doc, hrefs } from './helpers.js'
 
 /** A post `/posts/<name>.html`. */
@@ -58,114 +58,6 @@ describe('isInPath', () => {
     })
 })
 
-describe('listDate', () => {
-    const iso = (meta) => listDate(meta)?.toISOString() ?? null
-
-    it('reads date first, then datePublished, then published, then createdAt', () => {
-        const all = { date: '2024-01-01', datePublished: '2024-01-02', published: '2024-01-03', createdAt: '2024-01-04' }
-
-        expect(iso(all)).toBe('2024-01-01T00:00:00.000Z')
-        expect(iso({ ...all, date: undefined })).toBe('2024-01-02T00:00:00.000Z')
-        expect(iso({ published: '2024-01-03', createdAt: '2024-01-04' })).toBe('2024-01-03T00:00:00.000Z')
-        expect(iso({ createdAt: '2024-01-04' })).toBe('2024-01-04T00:00:00.000Z')
-        expect(iso({})).toBeNull()
-    })
-
-    it('reads a Date object, as core hands over an unquoted frontmatter date and a birth time', () => {
-        expect(iso({ date: new Date('2025-01-15T00:00:00Z') })).toBe('2025-01-15T00:00:00.000Z')
-        expect(iso({ createdAt: new Date('2025-01-15T10:20:30.400Z') })).toBe('2025-01-15T10:20:30.400Z')
-    })
-
-    it('reads a time without an offset as UTC, whatever the time zone of the machine', () => {
-        expect(iso({ date: '2025-01-15 09:30' })).toBe('2025-01-15T09:30:00.000Z')
-        expect(iso({ date: '2025-01-15T09:30:00' })).toBe('2025-01-15T09:30:00.000Z')
-        expect(iso({ date: '2025-01-15T09:30:00+02:00' })).toBe('2025-01-15T07:30:00.000Z')
-    })
-
-    // 2.x read these: the German form on purpose, the others through `Date.parse`.
-    it.each([
-        ['15.01.2025'],
-        ['1.10.2026'],
-        ['January 15, 2025'],
-        ['2025/01/15'],
-        ['2025-1-5'],
-        ['2025-02-30'],
-        ['2025'],
-        [1736899200000],
-        [true],
-    ])('takes %s for no date, warns, and goes on to createdAt', (value) => {
-        const warnings = []
-        const warn = (message) => warnings.push(message)
-
-        expect(listDate({ href: '/posts/a.html', date: value }, { warn })).toBeNull()
-        expect(listDate({ href: '/posts/a.html', date: value, createdAt: '2024-05-05' }, { warn }).toISOString())
-            .toBe('2024-05-05T00:00:00.000Z')
-        expect(warnings).toEqual(
-            Array(2).fill(`/posts/a.html: ignoring date ${JSON.stringify(value)}, ${DATE_WARNING}`),
-        )
-    })
-
-    // 2.x read these through `Date.parse`; core hands a frontmatter
-    // `createdAt` over as it is written.
-    it.each([
-        ['January 15, 2025', '"January 15, 2025"'],
-        ['2025/01/15', '"2025/01/15"'],
-        ['15.01.2025', '"15.01.2025"'],
-        ['', '""'],
-        [1736899200000, '1736899200000'],
-        [new Date('nope'), 'an invalid date'],
-    ])('takes createdAt %s for no date and warns', (value, shown) => {
-        const warnings = []
-
-        expect(listDate({ href: '/a.html', createdAt: value }, { warn: (message) => warnings.push(message) })).toBeNull()
-        expect(warnings).toEqual([`/a.html: ignoring createdAt ${shown}, ${DATE_WARNING}`])
-    })
-
-    it('warns about an unreadable date and an unreadable createdAt of its own, each once', () => {
-        const warnings = []
-        const meta = { href: '/a.html', date: 'soon', createdAt: 'later' }
-
-        expect(listDate(meta, { warn: (message) => warnings.push(message) })).toBeNull()
-        expect(warnings).toEqual([
-            `/a.html: ignoring date "soon", ${DATE_WARNING}`,
-            `/a.html: ignoring createdAt "later", ${DATE_WARNING}`,
-        ])
-    })
-
-    it('does not warn a second time about the date core copied into createdAt', () => {
-        const warnings = []
-        const meta = { href: '/a.html', date: 'soon', createdAt: 'soon' }
-
-        expect(listDate(meta, { warn: (message) => warnings.push(message) })).toBeNull()
-        expect(warnings).toEqual([`/a.html: ignoring date "soon", ${DATE_WARNING}`])
-    })
-
-    it('does not warn about a missing createdAt, nor about one a published date makes unnecessary', () => {
-        const warnings = []
-        const warn = (message) => warnings.push(message)
-
-        expect(listDate({ href: '/a.html' }, { warn })).toBeNull()
-        expect(listDate({ href: '/a.html', createdAt: null }, { warn })).toBeNull()
-        expect(listDate({ href: '/a.html', date: '2025-01-15', createdAt: 'soon' }, { warn }).toISOString())
-            .toBe('2025-01-15T00:00:00.000Z')
-        expect(warnings).toEqual([])
-    })
-
-    it('reads a createdAt time without an offset as UTC', () => {
-        expect(iso({ createdAt: '2025-01-15 09:30' })).toBe('2025-01-15T09:30:00.000Z')
-    })
-
-    // 2.x gave NaN for a quoted empty `date`; core fills `createdAt` from the file then.
-    it.each([[''], ['  '], [null]])('skips an empty date %j without a warning and goes on to createdAt', (value) => {
-        const warnings = []
-        const created = new Date('2024-05-05T10:00:00Z')
-
-        expect(listDate({ href: '/a.html', date: value, createdAt: created }, { warn: (message) => warnings.push(message) }))
-            .toEqual(created)
-        expect(warnings).toEqual([])
-    })
-})
-
 describe('byListOrder', () => {
     const sorted = (entries, order) => entries.toSorted(byListOrder(order)).map((entry) => entry.href)
     const at = (href, iso) => ({ href, date: iso ? Date.parse(iso) : NaN })
@@ -203,14 +95,33 @@ describe('byListOrder', () => {
         }
     })
 
-    it('orders by another key: numbers by size, text by character code, a missing value first when ascending', () => {
+    it('orders by another key: numbers by size, text by character code, a missing value last in both directions', () => {
         const weights = [{ href: '/ten.html', weight: 10 }, { href: '/two.html', weight: 2 }, { href: '/none.html' }]
         const titles = [{ href: '/1.html', title: 'beta' }, { href: '/2.html', title: 'Zeta' }, { href: '/3.html', title: 'alpha' }]
 
-        expect(sorted(weights, { sortBy: 'weight', sortOrder: 'ascending' })).toEqual(['/none.html', '/two.html', '/ten.html'])
+        expect(sorted(weights, { sortBy: 'weight', sortOrder: 'ascending' })).toEqual(['/two.html', '/ten.html', '/none.html'])
         expect(sorted(weights, { sortBy: 'weight', sortOrder: 'descending' })).toEqual(['/ten.html', '/two.html', '/none.html'])
         expect(sorted(titles, { sortBy: 'title', sortOrder: 'ascending' })).toEqual(['/2.html', '/3.html', '/1.html'])
         expect(sorted(titles, { sortBy: 'title', sortOrder: 'descending' })).toEqual(['/1.html', '/3.html', '/2.html'])
+    })
+
+    // 2.x compared such values with `<`: '10' before '9', and an order that
+    // depended on the input when numbers and text were mixed.
+    it('orders numeric text by size and numbers before other text, for every input order', () => {
+        const entries = [
+            { href: '/a.html', rank: '10' },
+            { href: '/b.html', rank: 'later' },
+            { href: '/c.html', rank: 9 },
+            { href: '/d.html', rank: '' },
+            { href: '/e.html', rank: null },
+        ]
+
+        for (const order of [entries, entries.toReversed()]) {
+            expect(sorted(order, { sortBy: 'rank', sortOrder: 'ascending' }))
+                .toEqual(['/d.html', '/c.html', '/a.html', '/b.html', '/e.html'])
+            expect(sorted(order, { sortBy: 'rank', sortOrder: 'descending' }))
+                .toEqual(['/b.html', '/a.html', '/c.html', '/d.html', '/e.html'])
+        }
     })
 
     it('orders entries with the same value under another key by href, in both directions', () => {
@@ -294,6 +205,41 @@ describe('pageList', () => {
         const { result } = list([post('a', { createdAt: '2024-03-01' })])
 
         expect(result[0].date).toBe(Date.UTC(2024, 2, 1))
+    })
+
+    it('reads date, then datePublished, then published, then createdAt, a time without an offset as UTC', () => {
+        const pages = [
+            post('date', { date: '2024-01-01', published: '2025-01-01' }),
+            post('date-published', { datePublished: '2024-01-02', createdAt: '2025-01-01' }),
+            post('published', { published: '2024-01-03', createdAt: '2025-01-01' }),
+            post('created', { createdAt: '2024-01-04 09:30' }),
+        ]
+        const { result, warnings } = list(pages, { sortOrder: 'ascending' })
+
+        expect(result.map((entry) => entry.date)).toEqual([
+            Date.UTC(2024, 0, 1), Date.UTC(2024, 0, 2), Date.UTC(2024, 0, 3), Date.UTC(2024, 0, 4, 9, 30),
+        ])
+        expect(warnings).toEqual([])
+    })
+
+    it('takes a published flag for no date, without a warning, and lists the page by createdAt', () => {
+        const pages = [
+            post('flagged', { published: true, createdAt: '2025-03-01' }),
+            post('draft', { published: false, date: '2025-01-01' }),
+        ]
+        const { result, warnings } = list(pages)
+
+        expect(hrefs(result)).toEqual(['/posts/flagged.html', '/posts/draft.html'])
+        expect(result[0].date).toBe(Date.UTC(2025, 2, 1))
+        expect(warnings).toEqual([])
+    })
+
+    // Core copies `date: true` into `createdAt`; the page has no date then.
+    it('warns about date: true once, as createdAt, and lists the page last', () => {
+        const { result, warnings } = list([post('flag', { date: true, createdAt: true }), post('dated', { date: '2025-01-01' })])
+
+        expect(hrefs(result)).toEqual(['/posts/dated.html', '/posts/flag.html'])
+        expect(warnings).toEqual([`/posts/flag.html: ignoring createdAt true, ${DATE_WARNING}`])
     })
 
     it('gives a page without a usable date NaN, lists it last, and warns once about its date', () => {

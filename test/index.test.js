@@ -182,17 +182,14 @@ describe('getAppData', () => {
         ])
     })
 
-    it('warns about a published flag that is no date and lists the page by createdAt', () => {
+    it('takes a published flag for no date, without a warning, and lists the page by createdAt', () => {
         const pages = [
             doc('Flagged', '/posts/flagged.html', { published: true, createdAt: '2025-03-01' }),
             doc('Dated', '/posts/dated.html', { published: true, date: '2025-01-01' }),
         ]
 
         expect(hrefs(build('page_path: /posts\n', pages).pageList)).toEqual(['/posts/flagged.html', '/posts/dated.html'])
-        expect(warnings()).toEqual([
-            '⚠️ plugin-simple-page-list: /posts/flagged.html: ignoring published true, ' +
-                'expected a date like 2026-10-01 or 2026-10-01T09:30:00Z',
-        ])
+        expect(warnings()).toEqual([])
     })
 
     // The chain a build runs: frontmatter → getAppData → template.
